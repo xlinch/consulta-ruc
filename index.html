@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Consulta de microempresas por RUC</title>
+<meta name="claude:search" content="Buscador por RUC del listado de microempresas fiscalizadas por los gobiernos regionales del Perú en 2027. Se escribe un RUC de 11 dígitos y la página responde si figura o no en el listado, con razón social, ubicación, trabajadores y página del PDF. Fondo amarillo con un campo de búsqueda grande.">
+<meta name="description" content="Escribe un RUC y comprueba si figura en el listado de microempresas fiscalizadas por los gobiernos regionales en 2027.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16140d);--ink:light-dark(#14120a,#f7f3e3);--soft:light-dark(#5a5544,#bdb69c);--line:light-dark(#d9d4c0,#403b2a);--sol:#ffd02e;--tinta:#14120a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:17px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+header,main,footer{padding-inline:max(5vw,16px)}
+header>*,main>*,footer>*{max-width:900px;margin-inline:auto}
+header{background:var(--sol);color:var(--tinta);padding-block:clamp(32px,6vw,72px)}
+h1{font-size:clamp(32px,5.4vw,52px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin-block:0 12px;text-wrap:balance}
+header p{margin-block:0 28px}
+label{display:block;font-weight:600;margin-bottom:8px}
+.fila{display:flex;flex-wrap:wrap;gap:10px}
+input{flex:99 1 300px;height:76px;padding:0 20px;border:3px solid var(--tinta);border-radius:4px;background:#fff;color:var(--tinta);font:800 clamp(26px,6vw,40px)/1 Archivo,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.03em}
+input::placeholder{color:#8b8671;font-weight:400}
+button{font:600 17px/1 Archivo,system-ui,sans-serif;cursor:pointer;border-radius:4px;min-height:44px}
+.ir{flex:1 1 170px;min-height:76px;border:0;background:var(--tinta);color:#fff;font-size:20px}
+.ir:hover{background:#3a3522}
+:focus-visible{outline:3px solid #0a57ff;outline-offset:3px}
+header .nota{margin:12px auto 0;min-height:1.5em}
+.error{font-weight:600}
+main{flex:1;padding-block:clamp(28px,4vw,48px)}
+h2{font-size:clamp(26px,4vw,38px);line-height:1.1;font-weight:800;margin-block:0 8px;letter-spacing:-.01em}
+h2 span{display:inline-block;padding:2px 12px 4px;margin-right:8px;border-radius:4px;background:var(--sol);color:var(--tinta)}
+.no h2 span{background:var(--ink);color:var(--bg)}
+.nombre{font-size:clamp(20px,3vw,26px);font-weight:600;line-height:1.25;margin:20px 0 0;overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 28px;margin:16px 0 24px}
+dl div{border-top:1px solid var(--line);padding:12px 0}
+dt,.suave,footer{color:var(--soft);font-size:15px}
+dd{margin:0;font-weight:600;font-size:19px}
+.sec{background:none;border:2px solid var(--ink);color:var(--ink);padding:0 18px}
+.sec:hover{background:var(--ink);color:var(--bg)}
+main p{max-width:68ch}
+footer{border-top:1px solid var(--line);padding-block:20px 28px}
+footer p{margin-block:0 6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>¿Este RUC está en el listado de microempresas?</h1>
+  <p>Listado de microempresas fiscalizadas por los gobiernos regionales en el año fiscal 2027.</p>
+  <form id="form" novalidate>
+    <label for="ruc">Número de RUC</label>
+    <div class="fila">
+      <input id="ruc" name="ruc" inputmode="numeric" autocomplete="off" placeholder="11 dígitos" aria-describedby="aviso" autofocus>
+      <button class="ir" id="buscar">Buscar</button>
+    </div>
+    <p class="nota" id="aviso" role="alert"></p>
+  </form>
+</header>
+<main id="res" aria-live="polite">
+  <div>
+    <h2 id="total">Consulta el listado completo</h2>
+    <p>Escribe los 11 dígitos y pulsa «Buscar». Si el RUC figura, verás su razón social, ubicación y número de trabajadores.</p>
+    <button class="sec" id="ejemplo" type="button">Probar con un ejemplo</button>
+  </div>
+</main>
+<footer>
+  <p>Datos tomados del «Listado de microempresas que son fiscalizadas por los gobiernos regionales durante el año fiscal 2027», periodo julio 2025 a junio 2026, firmado el 18 de diciembre de 2026.</p>
+  <p>Página de consulta independiente, no oficial. No consulta el padrón de la SUNAT.</p>
+</footer>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const bloques = {}, cargas = {};
+  let indice = null, turno = 0;
+
+  // Los archivos de datos llaman a estas dos funciones al cargarse.
+  // Se cargan como <script> para que la web funcione también abriendo index.html con doble clic.
+  window.INDICE = d => { indice = d; };
+  window.BLOQUE = (n, filas) => { bloques[n] = new Map(filas.map(f => [f[0], f])); };
+
+  const cargar = nombre => cargas[nombre] ??= new Promise((ok, mal) => {
+    const s = document.createElement('script');
+    s.src = 'datos/' + nombre + '.js';
+    s.onload = ok;
+    s.onerror = () => { delete cargas[nombre]; s.remove(); mal(new Error(nombre)); };
+    document.head.append(s);
+  });
+
+  const limpiar = t => t.replace(/[\s.\-]/g, '');
+
+  // Devuelve un mensaje si el RUC está mal escrito, o '' si es válido.
+  const revisar = r => {
+    if (!r) return 'Escribe un número de RUC.';
+    if (/\D/.test(r)) return 'El RUC solo lleva números. Quita las letras o símbolos.';
+    if (r.length !== 11) return `El RUC tiene 11 dígitos y escribiste ${r.length}.`;
+    const suma = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2].reduce((a, p, i) => a + p * r[i], 0);
+    if ((11 - suma % 11) % 10 !== +r[10]) return 'Ese número no es un RUC válido. Revisa si hay algún dígito cambiado.';
+    return '';
+  };
+
+  const el = (tag, texto, clase) => {
+    const e = document.createElement(tag);
+    if (texto != null) e.textContent = texto;
+    if (clase) e.className = clase;
+    return e;
+  };
+  const titulo = (marca, resto) => {
+    const h = el('h2');
+    h.append(el('span', marca), ' ' + resto);
+    return h;
+  };
+  const mostrar = (clase, ...hijos) => {
+    const d = el('div', null, clase);
+    d.append(...hijos);
+    $('res').replaceChildren(d);
+  };
+
+  const buscar = async () => {
+    const ruc = limpiar($('ruc').value), yo = ++turno, error = revisar(ruc);
+    $('aviso').textContent = error;
+    $('aviso').className = 'nota error';
+    $('ruc').setAttribute('aria-invalid', !!error);
+    if (error) { $('res').replaceChildren(); $('ruc').focus(); return; }
+    mostrar('', el('p', 'Buscando…'));
+    try {
+      await cargar('indice');
+      let n = indice.inicios.length - 1;
+      while (n > 0 && indice.inicios[n] > ruc) n--;
+      await cargar(String(n).padStart(3, '0'));
+      if (!bloques[n]) throw new Error('bloque');
+      if (yo !== turno) return;
+      const f = bloques[n].get(ruc);
+      if (!f) {
+        mostrar('no', titulo('No', 'está en el listado'),
+          el('p', `El RUC ${ruc} no aparece entre las ${indice.total.toLocaleString('es-PE')} microempresas del listado.`),
+          el('p', 'Esto no significa que la empresa no exista: solo que no figura en este documento.', 'suave'));
+        return;
+      }
+      const [dep, prov, dist] = indice.lugares[f[3]];
+      const dl = el('dl');
+      for (const [k, v] of [['RUC', f[0]], ['Número de trabajadores', f[2]], ['Departamento', dep], ['Provincia', prov],
+        ['Distrito', dist === '#N/D' ? 'No indicado en el documento' : dist],
+        ['Ubicación en el documento', `Página ${f[4]} (PDF parte 0${Math.ceil(f[4] / 1000)})`]]) {
+        const d = el('div');
+        d.append(el('dt', k), el('dd', v));
+        dl.append(d);
+      }
+      mostrar('si', titulo('Sí', 'está en el listado'), el('p', f[1], 'nombre'), dl);
+    } catch {
+      if (yo !== turno) return;
+      const b = el('button', 'Reintentar', 'sec');
+      b.onclick = buscar;
+      mostrar('', el('h2', 'No se pudo consultar'), el('p', 'Los datos no cargaron, así que todavía no se sabe si el RUC está. Revisa tu conexión.'), b);
+    }
+  };
+
+  $('form').addEventListener('submit', e => { e.preventDefault(); buscar(); });
+  $('ruc').addEventListener('input', () => { $('aviso').textContent = ''; $('ruc').removeAttribute('aria-invalid'); });
+  $('ejemplo').onclick = () => { $('ruc').value = '20600401654'; buscar(); };
+  cargar('indice').then(() => { if ($('total')) $('total').textContent = `${indice.total.toLocaleString('es-PE')} microempresas en el listado`; }, () => {});
+
+  // Conserva lo escrito si la página se actualiza dentro de claude.ai; en otros sitios no hace nada.
+  const hot = window.claude?.hot;
+  hot?.snapshot?.(() => ({ ruc: $('ruc').value }));
+  hot?.ready?.(d => { if (d?.ruc) $('ruc').value = d.ruc; });
+}
+</script>
+</body>
+</html>
